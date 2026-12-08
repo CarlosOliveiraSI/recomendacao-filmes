@@ -16,7 +16,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-st.set_page_config(page_title="Recomendação de Filmes", page_icon="🎬", layout="wide")
+st.set_page_config(page_title="Recomendação de Filmes", layout="wide")
 
 PASTA = Path(__file__).parent / "data" / "raw"
 URL_ML = "https://files.grouplens.org/datasets/movielens/ml-latest-small.zip"
@@ -241,14 +241,14 @@ def avaliar_ao_vivo(n_usuarios, semente=42):
 # ───────────────────────── Interface ─────────────────────────
 ratings, movies = carregar_dados()
 
-st.sidebar.title("🎬 Recomendação de Filmes")
+st.sidebar.title("Recomendação de Filmes")
 st.sidebar.caption("Heurística híbrida · MovieLens ml-latest-small")
-pagina = st.sidebar.radio("Página", ["📊 Visão geral dos dados", "🎯 Recomendador",
-                                     "📈 Resultados da avaliação", "🧠 Heurística e pipeline"])
+pagina = st.sidebar.radio("Página", ["Visão geral dos dados", "Recomendador",
+                                     "Resultados da avaliação", "Heurística e pipeline"])
 st.sidebar.divider()
 
 # ---------- Página 1: visão geral ----------
-if pagina.startswith("📊"):
+if pagina == "Visão geral dos dados":
     st.sidebar.subheader("Filtros")
     gen_sel = st.sidebar.multiselect("Gêneros", GENEROS, placeholder="Todos")
     ano_min, ano_max = int(movies["ano"].min()), int(movies["ano"].max())
@@ -262,7 +262,7 @@ if pagina.startswith("📊"):
         f = f[f[gen_sel].sum(axis=1) > 0]
     r = ratings[ratings["movieId"].isin(f["movieId"]) & ratings["rating"].between(*notas)]
 
-    st.title("📊 Visão geral dos dados")
+    st.title("Visão geral dos dados")
     c = st.columns(5)
     c[0].metric("Avaliações", f"{len(r):,}".replace(",", "."))
     c[1].metric("Usuários", r["userId"].nunique())
@@ -306,7 +306,7 @@ if pagina.startswith("📊"):
                         width="stretch")
 
 # ---------- Página 2: recomendador ----------
-elif pagina.startswith("🎯"):
+elif pagina == "Recomendador":
     st.sidebar.subheader("Usuário")
     tipo = st.sidebar.radio("Para quem recomendar?", ["Usuário da base", "Novo usuário (cold start)"])
     validacao = False
@@ -337,7 +337,7 @@ elif pagina.startswith("🎯"):
     limite = st.sidebar.slider("Máx. filmes do mesmo gênero", 1, 10, 4) if usar_limite else 0
     so_generos = st.sidebar.multiselect("Recomendar só destes gêneros", GENEROS, placeholder="Todos")
 
-    st.title("🎯 Recomendador")
+    st.title("Recomendador")
     mod = modelo(validacao)
     mascara = (movies[so_generos].sum(axis=1) > 0).values if so_generos else None
 
@@ -345,7 +345,7 @@ elif pagina.startswith("🎯"):
         r_u, user_id = mod.vetor_usuario(uid), uid
     else:
         if not favoritos:
-            st.info("👈 Escolha na barra lateral alguns filmes de que você gosta para receber recomendações.")
+            st.info("Escolha na barra lateral alguns filmes de que você gosta para receber recomendações.")
             st.stop()
         r_u, user_id = mod.vetor_novo({rotulos[t]: 5.0 for t in favoritos}), None
 
@@ -360,9 +360,9 @@ elif pagina.startswith("🎯"):
     if validacao:
         teste = ratings[(ratings["userId"] == uid) & (ratings["particao"] == "teste")]
         notas_teste = dict(zip(teste["movieId"], teste["rating"]))
-        recs["No teste"] = [("✅ gostou" if notas_teste[m] >= 4 else "❌ não gostou") + f" ({notas_teste[m]:.1f})"
+        recs["No teste"] = [("Sim, gostou" if notas_teste[m] >= 4 else "Não gostou") + f" ({notas_teste[m]:.1f})"
                             if m in notas_teste else "—" for m in recs["movieId"]]
-        acertos = recs["No teste"].str.startswith("✅").sum()
+        acertos = recs["No teste"].str.startswith("Sim").sum()
         c[4].metric(f"Acertos no Top-{n}", f"{acertos}/{len(recs)}")
 
     st.subheader(f"Top-{len(recs)} recomendações")
@@ -372,7 +372,7 @@ elif pagina.startswith("🎯"):
                                 "Score": st.column_config.ProgressColumn(format="%.3f", min_value=0,
                                                                          max_value=float(max(recs["Score"].max(), 1))),
                                 "Nota ponderada": st.column_config.NumberColumn(format="%.2f")})
-    st.download_button("⬇️ Baixar recomendações (CSV)", recs.to_csv(index=False).encode(),
+    st.download_button("Baixar recomendações (CSV)", recs.to_csv(index=False).encode(),
                        "recomendacoes.csv", "text/csv")
 
     g1, g2 = st.columns([3, 2])
@@ -395,14 +395,14 @@ elif pagina.startswith("🎯"):
             hide_index=True, width="stretch")
 
 # ---------- Página 3: resultados ----------
-elif pagina.startswith("📈"):
+elif pagina == "Resultados da avaliação":
     st.sidebar.subheader("Opções")
     metrica = st.sidebar.selectbox("Métrica", ["nDCG@10", "Precision@10", "Recall@10", "Cobertura (%)",
                                                "Diversidade", "Cauda longa (%)", "Gini"])
     metodos = st.sidebar.multiselect("Métodos", RESULTADOS["Método"].tolist(), default=RESULTADOS["Método"].tolist())
     mostrar_ablacao = st.sidebar.checkbox("Mostrar ablação dos componentes", value=True)
 
-    st.title("📈 Resultados da avaliação")
+    st.title("Resultados da avaliação")
     st.caption("Conjunto de teste temporal (20% avaliações mais recentes de cada usuário) · 592 usuários avaliados")
     ref = RESULTADOS.set_index("Método")
     h, p = ref.loc["Heurística reformulada"], ref.loc["Popularidade"]
@@ -411,7 +411,7 @@ elif pagina.startswith("📈"):
     c[1].metric("nDCG@10", f"{h['nDCG@10']:.4f}", f"{h['nDCG@10'] / p['nDCG@10'] - 1:+.0%} vs popularidade")
     c[2].metric("Cobertura", f"{h['Cobertura (%)']:.2f}%", f"{h['Cobertura (%)'] / p['Cobertura (%)']:.1f}× a popularidade")
     c[3].metric("Tempo por usuário", "2,3 ms", "meta: < 1 s", delta_color="off")
-    st.success("✅ **Critério de sucesso atendido:** a heurística reformulada supera o aleatório e a popularidade "
+    st.success("**Critério de sucesso atendido:** a heurística reformulada supera o aleatório e a popularidade "
                "em Precision@10 e nDCG@10 (p < 0,001, bootstrap pareado) e tem cobertura de catálogo maior "
                "que a da popularidade.")
 
@@ -429,10 +429,10 @@ elif pagina.startswith("📈"):
                    "para usuários com histórico, mas importam no cold start.")
 
     st.divider()
-    st.subheader("🔁 Reproduzir a avaliação agora")
+    st.subheader("Reproduzir a avaliação agora")
     st.write("Roda a heurística ao vivo no conjunto de teste para uma amostra de usuários e compara com as linhas de base.")
     n_amostra = st.slider("Usuários na amostra", 50, 592, 150, step=50)
-    if st.button("▶️ Rodar avaliação", type="primary"):
+    if st.button("Rodar avaliação", type="primary"):
         ao_vivo = avaliar_ao_vivo(n_amostra)
         st.dataframe(ao_vivo, hide_index=True, width="stretch",
                      column_config={col: st.column_config.NumberColumn(format="%.4f")
@@ -444,7 +444,7 @@ elif pagina.startswith("📈"):
 # ---------- Página 4: heurística e pipeline ----------
 else:
     etapa = st.sidebar.radio("Etapa", ["Heurística", "Coleta", "Limpeza", "Transformação", "Modelagem", "Resultados"])
-    st.title("🧠 Heurística e pipeline")
+    st.title("Heurística e pipeline")
 
     if etapa == "Heurística":
         st.latex(r"\text{Score}(u,f) = \alpha\,S_{viz} + \beta\,S_{gen} + \gamma\,S_{pop}")
@@ -510,7 +510,7 @@ Parâmetros calibrados só na partição de validação; o teste foi usado uma �
 - **2,3 ms por usuário**, bem abaixo da meta de 1 s.
 - Limitação: o viés de popularidade ainda é forte (cauda longa pouco explorada).
 """)
-        st.info("Veja os gráficos na página **📈 Resultados da avaliação**.")
+        st.info("Veja os gráficos na página **Resultados da avaliação**.")
 
 st.sidebar.divider()
 st.sidebar.caption("IFSULDEMINAS · Ciência de Dados · 2026\n\nCarlos E. S. Oliveira · João P. Ferreira · Rullian J. S. Custodio")
